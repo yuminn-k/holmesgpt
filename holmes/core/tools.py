@@ -629,7 +629,8 @@ class YAMLTool(Tool, BaseModel):
         #    if param not in self.parameters:
         #        self.parameters[param] = ToolParameter()
         for param in inferred_params:
-            if param not in self.parameters:
+            # env and request_context are filled in by _build_context, not by the LLM
+            if param not in self.parameters and param not in ("env", "request_context"):
                 self.parameters[param] = ToolParameter()
 
     def get_parameterized_one_liner(self, params) -> str:
@@ -639,7 +640,8 @@ class YAMLTool(Tool, BaseModel):
         else:
             cmd_or_script = self.command or self.script
             template = Template(cmd_or_script)  # type: ignore
-        return template.render(params)
+        # Empty stand-ins: the label must render without exposing env values or headers
+        return template.render({**params, "env": {}, "request_context": {"headers": {}}})
 
     def _build_context(
         self, params: dict, request_context: Optional[Dict[str, Any]] = None
